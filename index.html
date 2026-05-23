@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TopUp Kuota Data - UTXO Blockchain</title>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6/dist/ethers.umd.min.js"></script>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background:
+                radial-gradient(circle at top, rgba(124, 58, 237, 0.24), transparent 30%),
+                radial-gradient(circle at bottom right, rgba(16, 185, 129, 0.14), transparent 25%),
+                #0f172a;
+            color: white;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: auto;
+        }
+
+        .card {
+            background: #111827;
+            border-radius: 16px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border: 1px solid #1f2937;
+        }
+
+        h1 {
+            margin-bottom: 10px;
+            color: #a78bfa;
+        }
+
+        h2 {
+            margin-bottom: 15px;
+        }
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+        }
+
+        .balance {
+            font-size: 30px;
+            font-weight: bold;
+            margin-top: 10px;
+            color: #10b981;
+        }
+
+        input, select, button {
+            width: 100%;
+            padding: 12px;
+            margin-top: 10px;
+            border-radius: 10px;
+            border: none;
+        }
+
+        input, select {
+            background: #1f2937;
+            color: white;
+        }
+
+        button {
+            background: #7c3aed;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+
+        th, td {
+            border-bottom: 1px solid #374151;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .success {
+            background: #065f46;
+            padding: 10px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .error {
+            background: #7f1d1d;
+            padding: 10px;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .small {
+            font-size: 12px;
+            color: #9ca3af;
+        }
+
+        .row {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.06);
+            color: #d1d5db;
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+        .package-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-top: 12px;
+        }
+
+        .package {
+            background: #0b1220;
+            border: 1px solid #243041;
+            border-radius: 14px;
+            padding: 16px;
+            cursor: pointer;
+            transition: border-color 0.2s ease, transform 0.2s ease;
+        }
+
+        .package:hover {
+            border-color: #7c3aed;
+            transform: translateY(-2px);
+        }
+
+        .package input {
+            width: auto;
+            margin: 0;
+        }
+
+        .package strong {
+            display: block;
+            margin: 8px 0 6px;
+            font-size: 18px;
+        }
+
+        .muted {
+            color: #94a3b8;
+            font-size: 13px;
+            margin-top: 6px;
+        }
+
+        .stack {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .toolbar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+            align-items: end;
+        }
+
+        .status-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            color: #d1d5db;
+            font-size: 13px;
+            margin-top: 8px;
+            word-break: break-all;
+        }
+
+        .message-box {
+            margin-top: 12px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            border: 1px solid transparent;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .message-success {
+            background: rgba(6, 95, 70, 0.25);
+            border-color: rgba(16, 185, 129, 0.35);
+            color: #a7f3d0;
+        }
+
+        .message-error {
+            background: rgba(127, 29, 29, 0.35);
+            border-color: rgba(239, 68, 68, 0.45);
+            color: #fecaca;
+        }
+
+        .message-info {
+            background: rgba(30, 41, 59, 0.7);
+            border-color: rgba(148, 163, 184, 0.25);
+            color: #e2e8f0;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+
+    <div class="card">
+        <h1>TopUp Kuota Data - UTXO Blockchain</h1>
+        <div class="small">Hubungkan MetaMask untuk membaca UTXO dari kontrak yang sudah kamu deploy, lalu lakukan top up saldo dan pembelian paket kuota langsung dari wallet.</div>
+        <div id="current-time"></div>
+    </div>
+
+    <div class="card">
+        <h2>Koneksi MetaMask</h2>
+        <div class="toolbar">
+            <div class="stack">
+                <label for="contractAddress">Alamat Kontrak Deployed</label>
+                <input type="text" id="contractAddress" placeholder="0x..." />
+            </div>
+            <div class="stack">
+                <label for="providerAddress">Alamat Provider Kuota</label>
+                <input type="text" id="providerAddress" placeholder="0x..." />
+            </div>
+            <div class="stack">
+                <button type="button" id="connectWalletBtn">Hubungkan MetaMask</button>
+            </div>
+            <div class="stack">
+                <button type="button" id="loadContractBtn">Sambungkan Kontrak</button>
+            </div>
+        </div>
+        <div class="status-chip" id="walletStatus">Wallet belum terhubung</div>
+        <div class="status-chip" id="contractStatus">Kontrak belum tersambung</div>
+        <div class="small" style="margin-top: 10px;">Jika wallet belum punya UTXO aktif, klaim UTXO awal terlebih dahulu setelah wallet tersambung.</div>
+        <button type="button" id="claimInitialBtn">Claim UTXO Awal</button>
+    </div>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Saldo Wallet Terhubung</h2>
+            <div class="balance" id="balanceA">0</div>
+            <div class="pill" id="walletAddressLine">Belum ada wallet aktif</div>
+        </div>
+
+        <div class="card">
+            <h2>Saldo Provider Kuota</h2>
+            <div class="balance" id="balanceB">0</div>
+            <div class="pill" id="providerAddressLine">Belum ada provider address</div>
+        </div>
+
+        <div class="card">
+            <h2>Total Supply</h2>
+            <div class="balance" id="totalSupply">0</div>
+            <div class="pill">Total saldo aktif di ledger</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Top Up Saldo Dulu</h2>
+        <div class="small">Gunakan satu UTXO aktif dari wallet terhubung untuk mengirim saldo ke alamat tujuan top up.</div>
+
+        <div class="toolbar">
+            <div class="stack">
+                <label for="topupUtxoSelect">UTXO Sumber</label>
+                <select id="topupUtxoSelect"></select>
+            </div>
+            <div class="stack">
+                <label for="topupReceiverAddress">Alamat Tujuan Top Up</label>
+                <input type="text" id="topupReceiverAddress" placeholder="0x..." />
+            </div>
+
+            <div class="stack">
+                <label for="topupAmount">Jumlah Top Up</label>
+                <input type="number" id="topupAmount" min="1" placeholder="Contoh: 50" />
+            </div>
+        </div>
+
+        <button type="button" id="topupBtn">Kirim Top Up</button>
+
+        <div id="topupMessage"></div>
+    </div>
+
+    <div class="card">
+        <h2>Beli Paket Kuota</h2>
+        <div class="small">Pilih paket, masukkan nomor tujuan, lalu kirim saldo dari UTXO aktif ke alamat provider kuota.</div>
+
+        <div class="stack">
+            <label for="purchaseUtxoSelect">UTXO Pembayaran</label>
+            <select id="purchaseUtxoSelect"></select>
+
+            <label for="phoneNumber">Nomor HP Tujuan</label>
+            <input type="text" id="phoneNumber" placeholder="0812xxxxxxxx atau +628xx" />
+
+            <label for="merchantAddress">Alamat Provider Kuota</label>
+            <input type="text" id="merchantAddress" placeholder="0x..." />
+
+            <label>Pilih Paket</label>
+            <div class="package-list">
+                <label class="package">
+                    <input type="radio" name="package" value="hemat" data-size="2 GB" data-cost="20" checked />
+                    <strong>Paket Hemat</strong>
+                    <div>2 GB</div>
+                    <div class="muted">20 saldo</div>
+                </label>
+
+                <label class="package">
+                    <input type="radio" name="package" value="flash" data-size="10 GB" data-cost="80" />
+                    <strong>Paket Flash</strong>
+                    <div>10 GB</div>
+                    <div class="muted">80 saldo</div>
+                </label>
+
+                <label class="package">
+                    <input type="radio" name="package" value="sultan" data-size="50 GB" data-cost="200" />
+                    <strong>Paket Sultan</strong>
+                    <div>50 GB</div>
+                    <div class="muted">200 saldo</div>
+                </label>
+            </div>
+
+            <button type="button" id="purchaseBtn">Proses Top Up Kuota</button>
+        </div>
+
+        <div id="purchaseMessage"></div>
+    </div>
+
+    <div class="card">
+        <h2>UTXO Pool</h2>
+        <div class="small">UTXO yang sudah dipakai akan ditandai spent, sedangkan sisa saldo kembali sebagai UTXO baru.</div>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Owner</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="utxoTable"></tbody>
+        </table>
+    </div>
+
+    <div class="card">
+        <h2>Alur Sistem</h2>
+        <div class="small">
+            1. Hubungkan MetaMask dan sambungkan alamat kontrak yang sudah dideploy.
+            2. Pilih UTXO aktif untuk top up saldo atau membeli paket kuota.
+            3. Sistem memakai konsep UTXO: UTXO lama ditandai spent, lalu UTXO baru dibuat untuk penerima dan change dikembalikan jika ada.
+        </div>
+    </div>
+
+</div>
+
+<script>
+
+const packages = {
+    hemat: { label: 'Paket Hemat', size: '2 GB', cost: 20 },
+    flash: { label: 'Paket Flash', size: '10 GB', cost: 80 },
+    sultan: { label: 'Paket Sultan', size: '50 GB', cost: 200 }
+};
+
+const CONTRACT_ABI = [
+    'function nextId() view returns (uint256)',
+    'function getBalance(address user) view returns (uint256 balance)',
+    'function claimInitialUTXO() public',
+    'function transferUTXO(uint256 utxoId, address receiver, uint256 amount) public',
+    'function getUTXO(uint256 id) view returns (uint256,address,uint256,bool)',
+    'event UTXOCreated(uint256 indexed id, address indexed owner, uint256 amount)',
+    'event TransactionExecuted(address indexed from, address indexed to, uint256 amount)'
+];
+
+const DEFAULT_CONTRACT_ADDRESS = '0xBb0035E79568Ccb234dd7929C29DA0945Bc5A001';
+const LEGACY_CONTRACT_ADDRESSES = new Set([
+    '0xb594cd6744ded51817478a1c8fb0a79e4a31ba5d'
+]);
+
+function resolveStoredContractAddress() {
+    const storedAddress = localStorage.getItem('topupContractAddress');
+
+    if (!storedAddress) {
+        return DEFAULT_CONTRACT_ADDRESS;
+    }
+
+    const normalizedAddress = storedAddress.trim();
+
+    if (LEGACY_CONTRACT_ADDRESSES.has(normalizedAddress.toLowerCase())) {
+        localStorage.setItem('topupContractAddress', DEFAULT_CONTRACT_ADDRESS);
+        return DEFAULT_CONTRACT_ADDRESS;
+    }
+
+    return normalizedAddress;
+}
+
+const state = {
+    provider: null,
+    signer: null,
+    contractRead: null,
+    contractWrite: null,
+    walletAddress: '',
+    chainId: '',
+    contractAddress: resolveStoredContractAddress(),
+    providerAddress: localStorage.getItem('topupProviderAddress') || '',
+    ledger: []
+};
+
+function shortAddress(address) {
+    return `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+function normalizeAddress(address) {
+    return ethers.getAddress(address.trim());
+}
+
+function formatAmount(rawAmount) {
+    const formatted = ethers.formatEther(rawAmount);
+    return formatted.replace(/\.0+$/, '').replace(/(\.[1-9]*)0+$/, '$1');
+}
+
+function createMessage(containerId, text, type) {
+    const target = document.getElementById(containerId);
+    if (!target) return;
+
+    target.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = `message-box message-${type}`;
+    box.textContent = text;
+    target.appendChild(box);
+}
+
+function isValidPhone(phone) {
+    return /^(?:\+62|0)8\d{7,12}$/.test(phone || '');
+}
+
+function getSelectedPackage() {
+    const selected = document.querySelector('input[name="package"]:checked');
+    return selected ? packages[selected.value] : null;
+}
+
+async function ensureProvider() {
+    if (!window.ethereum) {
+        throw new Error('MetaMask tidak ditemukan');
+    }
+
+    if (!state.provider) {
+        state.provider = new ethers.BrowserProvider(window.ethereum);
+    }
+
+    return state.provider;
+}
+
+async function connectWallet() {
+    try {
+        const provider = await ensureProvider();
+        await window.ethereum.request({ method: 'eth_requestAccounts' });
+        state.signer = await provider.getSigner();
+        state.walletAddress = await state.signer.getAddress();
+        const network = await provider.getNetwork();
+        state.chainId = network.chainId.toString();
+
+        if (state.contractAddress) {
+            bindContractHandles();
+            await refreshLedger();
+        }
+
+        updateConnectionUI();
+        createMessage('topupMessage', `MetaMask terhubung sebagai ${state.walletAddress}.`, 'info');
+    } catch (error) {
+        createMessage('topupMessage', error.message || 'Gagal menghubungkan MetaMask.', 'error');
+    }
+}
+
+function bindContractHandles() {
+    if (!state.contractAddress || !state.provider) return;
+
+    state.contractRead = new ethers.Contract(state.contractAddress, CONTRACT_ABI, state.provider);
+
+    if (state.signer) {
+        state.contractWrite = state.contractRead.connect(state.signer);
+    }
+}
+
+async function loadContract() {
+    try {
+        await ensureProvider();
+        const input = document.getElementById('contractAddress');
+        const address = normalizeAddress(input.value);
+        state.contractAddress = address;
+        localStorage.setItem('topupContractAddress', address);
+        bindContractHandles();
+
+        await refreshLedger();
+        updateConnectionUI();
+        createMessage('topupMessage', `Kontrak tersambung: ${address}`, 'success');
+    } catch (error) {
+        createMessage('topupMessage', error.message || 'Alamat kontrak tidak valid.', 'error');
+    }
+}
+
+function updateConnectionUI() {
+    const walletStatus = document.getElementById('walletStatus');
+    const contractStatus = document.getElementById('contractStatus');
+    const walletAddressLine = document.getElementById('walletAddressLine');
+    const providerAddressLine = document.getElementById('providerAddressLine');
+    const balanceA = document.getElementById('balanceA');
+    const balanceB = document.getElementById('balanceB');
+    const walletUtxoCount = getOwnedActiveUtxos(state.walletAddress || '').length;
+
+    const walletText = state.walletAddress
+        ? `Wallet terhubung: ${shortAddress(state.walletAddress)} | Chain ID: ${state.chainId || '-'}`
+        : 'Wallet belum terhubung';
+
+    const contractText = state.contractAddress
+        ? `Kontrak aktif: ${shortAddress(state.contractAddress)}`
+        : 'Kontrak belum tersambung';
+
+    if (walletStatus) walletStatus.textContent = walletText;
+    if (contractStatus) contractStatus.textContent = contractText;
+    if (walletAddressLine) {
+        walletAddressLine.textContent = state.walletAddress
+            ? `${state.walletAddress} | UTXO aktif: ${walletUtxoCount}`
+            : 'Belum ada wallet aktif';
+    }
+    if (providerAddressLine) providerAddressLine.textContent = state.providerAddress || 'Belum ada provider address';
+
+    if (state.walletAddress) {
+        balanceA.textContent = formatAmount(getBalanceFromLedger(state.walletAddress));
+    } else {
+        balanceA.textContent = '0';
+    }
+
+    if (state.providerAddress) {
+        balanceB.textContent = formatAmount(getBalanceFromLedger(state.providerAddress));
+    } else {
+        balanceB.textContent = '0';
+    }
+}
+
+function getBalanceFromLedger(address) {
+    return state.ledger
+        .filter((item) => !item.spent && item.owner.toLowerCase() === address.toLowerCase())
+        .reduce((sum, item) => sum + item.amount, 0n);
+}
+
+function getTotalSupply() {
+    return state.ledger
+        .filter((item) => !item.spent)
+        .reduce((sum, item) => sum + item.amount, 0n);
+}
+
+function getOwnedActiveUtxos(address) {
+    return state.ledger.filter(
+        (item) => !item.spent && item.owner.toLowerCase() === address.toLowerCase()
+    );
+}
+
+function renderUtxoTable() {
+    const tbody = document.getElementById('utxoTable');
+    if (!tbody) return;
+
+    tbody.innerHTML = '';
+
+    if (!state.ledger.length) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = '<td colspan="4">Belum ada data ledger. Sambungkan kontrak terlebih dahulu.</td>';
+        tbody.appendChild(tr);
+        return;
+    }
+
+    state.ledger.forEach((utxo) => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+            <td>${utxo.id}</td>
+            <td>${shortAddress(utxo.owner)}</td>
+            <td>${formatAmount(utxo.amount)}</td>
+            <td>${utxo.spent ? '<span style="color:#f87171">Spent</span>' : '<span style="color:#4ade80">Active</span>'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function updateTotals() {
+    const totalSupply = document.getElementById('totalSupply');
+    totalSupply.textContent = state.ledger.length ? formatAmount(getTotalSupply()) : '0';
+}
+
+function refreshUtxoSelect(selectId) {
+    const select = document.getElementById(selectId);
+    if (!select || !state.walletAddress) return;
+
+    const options = getOwnedActiveUtxos(state.walletAddress);
+    select.innerHTML = '';
+
+    if (!options.length) {
+        const empty = document.createElement('option');
+        empty.value = '';
+        empty.textContent = 'Wallet ini belum punya UTXO aktif';
+        select.appendChild(empty);
+        select.disabled = true;
+
+        const hintId = selectId === 'topupUtxoSelect' ? 'topupMessage' : 'purchaseMessage';
+        createMessage(
+            hintId,
+            'Wallet yang terhubung belum memiliki UTXO. Hubungkan wallet, lalu claim UTXO awal sebelum top up atau beli paket.',
+            'info'
+        );
+        return;
+    }
+
+    select.disabled = false;
+
+    options.forEach((utxo, index) => {
+        const option = document.createElement('option');
+        option.value = utxo.id;
+        option.textContent = `UTXO #${utxo.id} - ${formatAmount(utxo.amount)} koin`;
+        if (index === 0) option.selected = true;
+        select.appendChild(option);
+    });
+}
+
+async function refreshLedger() {
+    if (!state.contractRead) {
+        state.ledger = [];
+        renderUtxoTable();
+        updateTotals();
+        return;
+    }
+
+    const nextId = Number(await state.contractRead.nextId());
+    const items = [];
+
+    for (let i = 0; i < nextId; i++) {
+        const [id, owner, amount, spent] = await state.contractRead.getUTXO(i);
+        items.push({
+            id: Number(id),
+            owner,
+            amount,
+            spent
+        });
+    }
+
+    state.ledger = items;
+    renderUtxoTable();
+    updateTotals();
+    updateConnectionUI();
+    refreshUtxoSelect('topupUtxoSelect');
+    refreshUtxoSelect('purchaseUtxoSelect');
+
+    if (state.walletAddress) {
+        document.getElementById('balanceA').textContent = formatAmount(getBalanceFromLedger(state.walletAddress));
+    }
+
+    if (state.providerAddress) {
+        document.getElementById('balanceB').textContent = formatAmount(getBalanceFromLedger(state.providerAddress));
+    }
+}
+
+function setSavedAddresses() {
+    const contractInput = document.getElementById('contractAddress');
+    const providerInput = document.getElementById('providerAddress');
+    const merchantInput = document.getElementById('merchantAddress');
+
+    if (state.contractAddress) contractInput.value = state.contractAddress;
+    if (state.providerAddress) {
+        providerInput.value = state.providerAddress;
+        merchantInput.value = state.providerAddress;
+    }
+}
+
+function syncProviderAddress(value) {
+    if (!value) return;
+    try {
+        const address = normalizeAddress(value);
+        state.providerAddress = address;
+        localStorage.setItem('topupProviderAddress', address);
+        document.getElementById('providerAddress').value = address;
+        document.getElementById('merchantAddress').value = address;
+        document.getElementById('providerAddressLine').textContent = address;
+        if (state.providerAddress) {
+            document.getElementById('balanceB').textContent = formatAmount(getBalanceFromLedger(address));
+        }
+    } catch {
+        createMessage('purchaseMessage', 'Alamat provider kuota tidak valid.', 'error');
+    }
+}
+
+async function executeTransfer(utxoSelectId, receiverAddress, amountSource, messageId, receiptLabel, extraReceiptText) {
+    try {
+        if (!state.walletAddress) {
+            throw new Error('Hubungkan MetaMask terlebih dahulu.');
+        }
+
+        if (!state.contractWrite) {
+            throw new Error('Sambungkan kontrak terlebih dahulu.');
+        }
+
+        const utxoSelect = document.getElementById(utxoSelectId);
+        const utxoId = utxoSelect?.value;
+        const amount = typeof amountSource === 'number'
+            ? amountSource
+            : Number(document.getElementById(amountSource).value.trim());
+
+        if (!utxoId) {
+            throw new Error('Pilih UTXO sumber terlebih dahulu.');
+        }
+
+        if (!receiverAddress) {
+            throw new Error('Alamat tujuan wajib diisi.');
+        }
+
+        const normalizedReceiver = normalizeAddress(receiverAddress);
+
+        if (!amount || amount <= 0) {
+            throw new Error('Jumlah tidak valid.');
+        }
+
+        const tx = await state.contractWrite.transferUTXO(
+            BigInt(utxoId),
+            normalizedReceiver,
+            ethers.parseEther(String(amount))
+        );
+
+        createMessage(messageId, `Transaksi dikirim. Menunggu konfirmasi blockchain...`, 'info');
+        const receipt = await tx.wait();
+        await refreshLedger();
+
+        const receiptText = extraReceiptText
+            ? `${receiptLabel} berhasil. ${extraReceiptText}. Hash transaksi: ${receipt.hash}`
+            : `${receiptLabel} berhasil. Hash transaksi: ${receipt.hash}`;
+
+        createMessage(
+            messageId,
+            receiptText,
+            'success'
+        );
+
+        if (typeof amountSource !== 'number') {
+            document.getElementById(amountSource).value = '';
+        }
+    } catch (error) {
+        createMessage(messageId, error.message || 'Transaksi gagal.', 'error');
+    }
+}
+
+function getSelectedPackageData() {
+    const selected = document.querySelector('input[name="package"]:checked');
+    if (!selected) return null;
+
+    return {
+        key: selected.value,
+        label: packages[selected.value].label,
+        size: selected.dataset.size,
+        cost: Number(selected.dataset.cost)
+    };
+}
+
+async function purchasePackage() {
+    const phoneNumber = document.getElementById('phoneNumber').value.trim();
+    const merchantAddress = document.getElementById('merchantAddress').value.trim();
+    const packageData = getSelectedPackageData();
+
+    if (!isValidPhone(phoneNumber)) {
+        createMessage('purchaseMessage', 'Nomor HP tujuan tidak valid.', 'error');
+        return;
+    }
+
+    if (!packageData) {
+        createMessage('purchaseMessage', 'Paket belum dipilih.', 'error');
+        return;
+    }
+
+    if (!merchantAddress) {
+        createMessage('purchaseMessage', 'Alamat provider kuota wajib diisi.', 'error');
+        return;
+    }
+
+    await executeTransfer(
+        'purchaseUtxoSelect',
+        merchantAddress,
+        packageData.cost,
+        'purchaseMessage',
+        `Pembelian ${packageData.label} (${packageData.size})`,
+        `Nomor tujuan: ${phoneNumber}`
+    );
+}
+
+async function topUpBalance() {
+    const receiverAddress = document.getElementById('topupReceiverAddress').value.trim();
+    if (!receiverAddress) {
+        createMessage('topupMessage', 'Alamat tujuan top up wajib diisi.', 'error');
+        return;
+    }
+
+    await executeTransfer(
+        'topupUtxoSelect',
+        receiverAddress,
+        'topupAmount',
+        'topupMessage',
+        'Top up saldo blockchain',
+        ''
+    );
+}
+
+async function claimInitialUTXO() {
+    try {
+        if (!state.walletAddress) {
+            throw new Error('Hubungkan MetaMask terlebih dahulu.');
+        }
+
+        if (!state.contractWrite) {
+            throw new Error('Sambungkan kontrak terlebih dahulu.');
+        }
+
+        createMessage('topupMessage', 'Mengajukan klaim UTXO awal...', 'info');
+        const tx = await state.contractWrite.claimInitialUTXO();
+        const receipt = await tx.wait();
+        await refreshLedger();
+        createMessage('topupMessage', `UTXO awal berhasil diklaim. Hash transaksi: ${receipt.hash}`, 'success');
+    } catch (error) {
+        createMessage('topupMessage', error.message || 'Gagal claim UTXO awal.', 'error');
+    }
+}
+
+function updateClock() {
+    const now = new Date();
+
+    document.getElementById('current-time').innerText =
+        now.toLocaleString('id-ID');
+}
+
+setInterval(updateClock, 1000);
+
+async function init() {
+    updateClock();
+    setSavedAddresses();
+
+    if (window.ethereum) {
+        state.provider = new ethers.BrowserProvider(window.ethereum);
+        window.ethereum.on('accountsChanged', async () => {
+            state.signer = null;
+            state.walletAddress = '';
+            await connectWallet();
+        });
+        window.ethereum.on('chainChanged', () => window.location.reload());
+    }
+
+    document.getElementById('connectWalletBtn').addEventListener('click', connectWallet);
+    document.getElementById('loadContractBtn').addEventListener('click', loadContract);
+    document.getElementById('claimInitialBtn').addEventListener('click', claimInitialUTXO);
+    document.getElementById('topupBtn').addEventListener('click', topUpBalance);
+    document.getElementById('purchaseBtn').addEventListener('click', purchasePackage);
+
+    document.getElementById('contractAddress').addEventListener('change', (event) => {
+        state.contractAddress = event.target.value.trim();
+        localStorage.setItem('topupContractAddress', state.contractAddress);
+        bindContractHandles();
+        updateConnectionUI();
+    });
+
+    document.getElementById('providerAddress').addEventListener('change', (event) => {
+        syncProviderAddress(event.target.value);
+        refreshLedger();
+    });
+
+    document.getElementById('merchantAddress').addEventListener('change', (event) => {
+        syncProviderAddress(event.target.value);
+        refreshLedger();
+    });
+
+    document.querySelectorAll('input[name="package"]').forEach((input) => {
+        input.addEventListener('change', () => {
+            const pkg = getSelectedPackage();
+            if (pkg) {
+                createMessage('purchaseMessage', `Paket dipilih: ${pkg.label} (${pkg.size})`, 'info');
+            }
+        });
+    });
+
+    updateConnectionUI();
+    renderUtxoTable();
+    updateTotals();
+
+    if (state.contractAddress) {
+        bindContractHandles();
+        refreshLedger().catch(() => {});
+    }
+}
+
+init();
+
+</script>
+
+</body>
+</html>
